@@ -20,15 +20,6 @@ const Header = () => {
           </div>
           <span className="text-xl font-bold text-foreground">tADnar</span>
         </Link>
-        
-        <nav className="flex items-center gap-6">
-          <a
-            href="#"
-            className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            Pricing
-          </a>
-        </nav>
       </div>
     </motion.header>
   );
