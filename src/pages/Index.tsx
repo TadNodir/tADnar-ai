@@ -1,15 +1,22 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Sparkles, Wand2, Monitor, Smartphone } from 'lucide-react';
+import { Sparkles, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import Layout from '@/components/Layout';
 import { createJob } from '@/lib/api';
 
 const Index = () => {
   const navigate = useNavigate();
   const [prompt, setPrompt] = useState('');
-  const [aspectRatio, setAspectRatio] = useState<'16:9' | '9:16'>('16:9');
+  const [duration, setDuration] = useState<10 | 30 | 60 | 120>(10);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,7 +34,7 @@ const Index = () => {
     setIsLoading(true);
 
     try {
-      const job = await createJob({ prompt: prompt.trim(), aspect_ratio: aspectRatio });
+      const job = await createJob({ prompt: prompt.trim(), aspect_ratio: '16:9', duration });
       navigate(`/jobs/${job.jobId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create job');
@@ -108,43 +115,25 @@ const Index = () => {
                   )}
                 </div>
 
-                {/* Aspect Ratio Selector */}
+                {/* Ad Length Selector */}
                 <div className="space-y-3">
                   <label className="block text-sm font-medium text-foreground">
-                    Aspect Ratio
+                    Ad Length
                   </label>
-                  <div className="flex gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setAspectRatio('16:9')}
-                      className={`flex-1 flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${
-                        aspectRatio === '16:9'
-                          ? 'border-primary bg-primary/5 text-foreground'
-                          : 'border-border bg-background text-muted-foreground hover:border-primary/50'
-                      }`}
-                    >
-                      <Monitor className="w-5 h-5" />
-                      <div className="text-left">
-                        <div className="font-medium">16:9</div>
-                        <div className="text-xs text-muted-foreground">Landscape</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAspectRatio('9:16')}
-                      className={`flex-1 flex items-center justify-center gap-3 p-4 rounded-xl border-2 transition-all ${
-                        aspectRatio === '9:16'
-                          ? 'border-primary bg-primary/5 text-foreground'
-                          : 'border-border bg-background text-muted-foreground hover:border-primary/50'
-                      }`}
-                    >
-                      <Smartphone className="w-5 h-5" />
-                      <div className="text-left">
-                        <div className="font-medium">9:16</div>
-                        <div className="text-xs text-muted-foreground">Portrait</div>
-                      </div>
-                    </button>
-                  </div>
+                  <Select
+                    value={String(duration)}
+                    onValueChange={(value) => setDuration(Number(value) as 10 | 30 | 60 | 120)}
+                  >
+                    <SelectTrigger className="w-full h-12 rounded-xl">
+                      <SelectValue placeholder="Select duration" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="10">10 seconds</SelectItem>
+                      <SelectItem value="30">30 seconds</SelectItem>
+                      <SelectItem value="60">60 seconds</SelectItem>
+                      <SelectItem value="120">120 seconds</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 {/* Submit Button */}
@@ -163,7 +152,7 @@ const Index = () => {
                   ) : (
                     <>
                       <Wand2 className="w-5 h-5" />
-                      Generate 8s video
+                      Generate {duration}s video
                     </>
                   )}
                 </Button>

@@ -9,7 +9,8 @@ export interface Job {
 
 export interface CreateJobRequest {
   prompt: string;
-  aspect_ratio: '16:9' | '9:16';
+  aspect_ratio: '16:9';
+  duration: 10 | 30 | 60 | 120;
 }
 
 export async function createJob(data: CreateJobRequest): Promise<Job> {
