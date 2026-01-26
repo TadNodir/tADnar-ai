@@ -18,7 +18,7 @@ const Header = () => {
               <Sparkles className="w-5 h-5 text-primary-foreground" />
             </div>
           </div>
-          <span className="text-xl font-bold text-foreground">WaveAd</span>
+          <span className="text-xl font-bold text-foreground">tADnar</span>
         </Link>
         
         <nav className="flex items-center gap-6">

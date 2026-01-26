@@ -5,7 +5,7 @@ const Footer = () => {
     <footer className="border-t border-border/40 bg-background/50">
       <div className="container py-6">
         <p className="text-center text-sm text-muted-foreground">
-          © {currentYear} WaveAd
+          © {currentYear} tADnar
         </p>
       </div>
     </footer>
