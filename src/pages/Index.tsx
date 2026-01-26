@@ -75,7 +75,7 @@ const Index = () => {
             </h1>
 
             <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto">
-              Transform your ideas into professional 8-second video ads with the power of AI. 
+              Transform your ideas into professional video ads with the power of AI. 
               No editing skills required.
             </p>
           </motion.div>
@@ -103,7 +103,7 @@ const Index = () => {
                       rows={4}
                       value={prompt}
                       onChange={(e) => setPrompt(e.target.value)}
-                      placeholder="8-second commercial for a coffee shop, cinematic, modern, upbeat…"
+                      placeholder="Commercial for a coffee shop, cinematic, modern, upbeat…"
                       className="w-full px-4 py-3 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all resize-none"
                     />
                     <div className="absolute bottom-3 right-3 text-xs text-muted-foreground">
@@ -152,7 +152,7 @@ const Index = () => {
                   ) : (
                     <>
                       <Wand2 className="w-5 h-5" />
-                      Generate {duration}s video
+                      Generate
                     </>
                   )}
                 </Button>
