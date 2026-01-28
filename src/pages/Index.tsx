@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Sparkles, Building2, Copy, Check } from "lucide-react";
+import { Sparkles, Building2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
 import Layout from "@/components/Layout";
-import { createJobFromQuery, resolveBusiness, Job, ResolvedBusiness } from "@/lib/api";
+import { createJobFromQuery, resolveBusiness, ResolvedBusiness } from "@/lib/api";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -18,8 +17,6 @@ const Index = () => {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [jobResult, setJobResult] = useState<Job | null>(null);
-  const [promptCopied, setPromptCopied] = useState(false);
 
   const handleCopy = async (value: string, label: string) => {
     try {
@@ -40,7 +37,6 @@ const Index = () => {
     setPreviewError(null);
     setIsPreviewing(true);
     setResolvedBusiness(null);
-    setJobResult(null);
 
     try {
       const resolved = await resolveBusiness(trimmed);
@@ -71,12 +67,15 @@ const Index = () => {
     setIsGenerating(true);
     try {
       const job = await createJobFromQuery(trimmed);
-      setPromptCopied(false);
       if (job?.id) {
         navigate(`/jobs/${job.id}`);
         return;
       }
-      setJobResult(job);
+      toast({
+        title: "Job created",
+        description: "We couldn't find a job id to navigate. Please try again.",
+        variant: "destructive",
+      });
     } catch (error) {
       toast({
         title: "Network error",
@@ -183,38 +182,6 @@ const Index = () => {
     );
   };
 
-  const renderPromptResult = (job: Job | null, fallbackResolved?: ResolvedBusiness | null) => {
-    if (!job) return null;
-    const resolved = job.resolvedBusiness ?? fallbackResolved;
-
-    return (
-      <Card className="border-border/60 shadow-soft">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Generated Prompt</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Textarea value={job.finalPrompt} readOnly className="min-h-[140px] text-sm" />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={async () => {
-                await handleCopy(job.finalPrompt, "Prompt");
-                setPromptCopied(true);
-                setTimeout(() => setPromptCopied(false), 1500);
-              }}
-            >
-              {promptCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {promptCopied ? "Copied" : "Copy prompt"}
-            </Button>
-          </div>
-          {resolved && renderBusinessDetails(resolved)}
-          <p className="text-sm text-muted-foreground">Aspect ratio: 16:9</p>
-        </CardContent>
-      </Card>
-    );
-  };
-
   return (
     <Layout>
       <div className="relative overflow-hidden">
@@ -276,7 +243,6 @@ const Index = () => {
                     setQueryInput(event.target.value);
                     setPreviewError(null);
                     setResolvedBusiness(null);
-                    setJobResult(null);
                   }}
                   placeholder="Origin USA or apple.com"
                 />
@@ -299,7 +265,6 @@ const Index = () => {
               </p>
               <div className="space-y-6">
                 {renderBusinessDetails(resolvedBusiness)}
-                {renderPromptResult(jobResult, resolvedBusiness)}
               </div>
             </div>
           </motion.div>

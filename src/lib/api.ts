@@ -71,7 +71,11 @@ export async function createJobFromQuery(query: string): Promise<Job> {
     throw await buildError(response, `Failed to create job: ${response.status}`);
   }
 
-  return response.json();
+  const data = await response.json();
+  if (!data.id && data.jobId) {
+    data.id = data.jobId;
+  }
+  return data;
 }
 
 export async function createJobFromPrompt(prompt: string): Promise<Job> {
@@ -87,7 +91,11 @@ export async function createJobFromPrompt(prompt: string): Promise<Job> {
     throw await buildError(response, `Failed to create job: ${response.status}`);
   }
 
-  return response.json();
+  const data = await response.json();
+  if (!data.id && data.jobId) {
+    data.id = data.jobId;
+  }
+  return data;
 }
 
 export async function getJobStatus(jobId: string): Promise<VideoJobStatus> {
