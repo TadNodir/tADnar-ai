@@ -1,0 +1,117 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Download, Wand2 } from "lucide-react";
+
+import Layout from "@/components/Layout";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { getProject, toMediaUrl } from "@/api/client";
+import type { Project } from "@/types/api";
+import { useJob } from "@/hooks/useJob";
+
+const Result = () => {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const projectId = searchParams.get("projectId") || "";
+  const jobId = searchParams.get("jobId") || "";
+  const query = searchParams.get("query") || "";
+  const duration = searchParams.get("duration") || "30";
+
+  const [project, setProject] = useState<Project | null>(null);
+  const [regenerateDelta, setRegenerateDelta] = useState("");
+
+  const job = useJob(jobId, true);
+
+  useEffect(() => {
+    if (!projectId) return;
+    getProject(projectId)
+      .then((data) => setProject(data))
+      .catch(() => undefined);
+  }, [projectId]);
+
+  const videoUrl = useMemo(() => {
+    if (job.data?.outputPath) return toMediaUrl(job.data.outputPath);
+    return "";
+  }, [job.data?.outputPath]);
+
+  const handleGenerateAgain = () => {
+    if (!projectId) return;
+    const params = new URLSearchParams({
+      mode: regenerateDelta.trim() ? "refine-all" : "regenerate",
+      projectId,
+      query,
+      duration,
+    });
+    if (regenerateDelta.trim()) {
+      params.set("delta", regenerateDelta.trim());
+    }
+    navigate(`/process?${params.toString()}`);
+  };
+
+  if (job.data?.status === "failed") {
+    return (
+      <Layout>
+        <div className="container py-12 md:py-20 text-center">
+          <p className="text-destructive mb-6">{job.data.error || "Generation failed."}</p>
+          <Button variant="outline" onClick={() => navigate("/")}>Go back</Button>
+        </div>
+      </Layout>
+    );
+  }
+
+  return (
+    <Layout>
+      <div className="container py-12 md:py-20">
+        <div className="max-w-4xl mx-auto space-y-6">
+          <Card className="border-border/60 shadow-soft">
+            <CardHeader>
+              <CardTitle>Your ad is ready</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {videoUrl ? (
+                <video className="w-full rounded-lg border border-border/50" controls src={videoUrl} />
+              ) : (
+                <div className="text-sm text-muted-foreground">Loading video...</div>
+              )}
+              {videoUrl && (
+                <Button asChild variant="outline">
+                  <a href={videoUrl} download>
+                    <Download className="w-4 h-4" />
+                    Download
+                  </a>
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/60 shadow-soft">
+            <CardHeader>
+              <CardTitle>Generate again</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Input
+                value={regenerateDelta}
+                onChange={(e) => setRegenerateDelta(e.target.value)}
+                placeholder="Optional: describe what should change"
+              />
+              <Button variant="gradient" onClick={handleGenerateAgain}>
+                <Wand2 className="w-4 h-4" />
+                Generate again
+              </Button>
+            </CardContent>
+          </Card>
+
+          {project && (
+            <div className="text-xs text-muted-foreground">
+              Segments: {project.segments.length} · Duration: {project.duration_seconds}s · Base seed: {project.base_seed}
+            </div>
+          )}
+        </div>
+      </div>
+    </Layout>
+  );
+};
+
+export default Result;

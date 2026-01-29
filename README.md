@@ -19,9 +19,9 @@ VITE_ADMIN_API_KEY=
 
 ## Flow
 1) Enter business/website + choose duration
-2) App resolves company info via `/v2/resolve`
+2) App resolves company info via `/resolve`
 3) Creates a project, generates segments, renders final video
-4) Preview segments, refine any segment, or re-render with assets
+4) Shows the final video with a "Generate again" option
 
 ## Notes
 - 16:9 only.

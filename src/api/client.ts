@@ -46,7 +46,7 @@ export type ResolvedBusiness = {
 };
 
 export async function resolveBusiness(query: string): Promise<ResolvedBusiness> {
-  const response = await fetch(`${API_BASE_URL}/v2/resolve?q=${encodeURIComponent(query)}`);
+  const response = await fetch(`${API_BASE_URL}/resolve?q=${encodeURIComponent(query)}`);
   if (!response.ok) {
     throw await buildError(response, "Failed to resolve business");
   }
