@@ -94,7 +94,7 @@ export async function generateProject(projectId: string, payload?: GenerateReque
   if (!response.ok) {
     throw await buildError(response, "Failed to generate segments");
   }
-  return response.json() as Promise<{ jobId?: string } | Record<string, unknown>>;
+  return response.json() as Promise<{ job_id?: string } | Record<string, unknown>>;
 }
 
 export async function refineSegment(projectId: string, segmentIndex: number, payload: RefineRequest) {
@@ -106,7 +106,7 @@ export async function refineSegment(projectId: string, segmentIndex: number, pay
   if (!response.ok) {
     throw await buildError(response, "Failed to refine segment");
   }
-  return response.json() as Promise<{ jobId?: string } | Record<string, unknown>>;
+  return response.json() as Promise<{ job_id?: string } | Record<string, unknown>>;
 }
 
 export async function newVariation(projectId: string, payload?: VariationRequest) {
@@ -118,7 +118,7 @@ export async function newVariation(projectId: string, payload?: VariationRequest
   if (!response.ok) {
     throw await buildError(response, "Failed to create new variation");
   }
-  return response.json() as Promise<{ jobId?: string } | Record<string, unknown>>;
+  return response.json() as Promise<{ job_id?: string } | Record<string, unknown>>;
 }
 
 export async function renderProject(projectId: string, payload: RenderRequest) {
@@ -130,7 +130,7 @@ export async function renderProject(projectId: string, payload: RenderRequest) {
   if (!response.ok) {
     throw await buildError(response, "Failed to render project");
   }
-  return response.json() as Promise<{ jobId?: string } | Record<string, unknown>>;
+  return response.json() as Promise<{ job_id?: string } | Record<string, unknown>>;
 }
 
 export async function getJob(jobId: string): Promise<JobStatusResponse> {
@@ -141,6 +141,17 @@ export async function getJob(jobId: string): Promise<JobStatusResponse> {
     throw await buildError(response, "Failed to get job status");
   }
   return response.json();
+}
+
+export async function cancelJob(jobId: string) {
+  const response = await fetch(`${API_BASE_URL}/jobs/${jobId}/cancel`, {
+    method: "POST",
+    headers: withAdminHeader(),
+  });
+  if (!response.ok) {
+    throw await buildError(response, "Failed to cancel job");
+  }
+  return response.json() as Promise<{ id: string; status: string; cancelled: boolean }>;
 }
 
 export async function uploadAsset(kind: "logo" | "music" | "voiceover", file: File): Promise<UploadResponse> {

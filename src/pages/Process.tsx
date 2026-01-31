@@ -5,8 +5,10 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 
 import Layout from "@/components/Layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import {
+  cancelJob,
   createProject,
   generateProject,
   getJob,
@@ -19,6 +21,8 @@ import type { Project } from "@/types/api";
 import { useJob } from "@/hooks/useJob";
 
 const LOCAL_STORAGE_KEY = "tadnar.projectId";
+const renderJobKey = (projectId: string) => `tadnar.renderJobId.${projectId}`;
+const RENDER_TIMEOUT_MS = 10 * 60 * 1000;
 
 type Mode = "new" | "regenerate" | "refine-one" | "refine-all";
 
@@ -52,6 +56,7 @@ const Process = () => {
 
   const [generateJobId, setGenerateJobId] = useState<string | null>(null);
   const [renderJobId, setRenderJobId] = useState<string | null>(null);
+  const [renderTimedOut, setRenderTimedOut] = useState(false);
 
   const [phraseIndex, setPhraseIndex] = useState(0);
 
@@ -80,6 +85,15 @@ const Process = () => {
   }, [projectIdParam]);
 
   useEffect(() => {
+    const projectId = project?.id || projectIdParam;
+    if (!projectId) return;
+    const stored = localStorage.getItem(renderJobKey(projectId));
+    if (stored && !renderJobId) {
+      setRenderJobId(stored);
+    }
+  }, [renderJobId, project?.id, projectIdParam]);
+
+  useEffect(() => {
     if (job.data?.status === "done") {
       setFlowStep("rendering");
       setFlowMessage("Rendering final video...");
@@ -90,8 +104,13 @@ const Process = () => {
           crossfade_sec: 0.4,
           keep_generated_audio: true,
         }).then((data) => {
-          if (data && typeof data === "object" && "jobId" in data && data.jobId) {
-            setRenderJobId(String(data.jobId));
+          if (data && typeof data === "object" && "job_id" in data && data.job_id) {
+            const id = String(data.job_id);
+            setRenderJobId(id);
+            const projectId = project?.id || projectIdParam;
+            if (projectId) {
+              localStorage.setItem(renderJobKey(projectId), id);
+            }
           }
         });
       } else if (projectIdParam) {
@@ -101,8 +120,10 @@ const Process = () => {
           crossfade_sec: 0.4,
           keep_generated_audio: true,
         }).then((data) => {
-          if (data && typeof data === "object" && "jobId" in data && data.jobId) {
-            setRenderJobId(String(data.jobId));
+          if (data && typeof data === "object" && "job_id" in data && data.job_id) {
+            const id = String(data.job_id);
+            setRenderJobId(id);
+            localStorage.setItem(renderJobKey(projectIdParam), id);
           }
         });
       }
@@ -134,6 +155,15 @@ const Process = () => {
     }
   }, [renderJob.data?.status]);
 
+  useEffect(() => {
+    if (!renderJobId) return;
+    setRenderTimedOut(false);
+    const timeout = setTimeout(() => {
+      setRenderTimedOut(true);
+    }, RENDER_TIMEOUT_MS);
+    return () => clearTimeout(timeout);
+  }, [renderJobId]);
+
   const pollJobUntilDone = async (jobId: string) => {
     for (;;) {
       const status = await getJob(jobId);
@@ -148,16 +178,16 @@ const Process = () => {
     const proj = await getProject(projectId);
     for (const segment of proj.segments) {
       const resp = await refineSegment(projectId, segment.index, { prompt_delta: promptDelta });
-      if (resp && typeof resp === "object" && "jobId" in resp && resp.jobId) {
-        await pollJobUntilDone(String(resp.jobId));
+      if (resp && typeof resp === "object" && "job_id" in resp && resp.job_id) {
+        await pollJobUntilDone(String(resp.job_id));
       }
     }
   };
 
   const runRefineOne = async (projectId: string, index: number, promptDelta: string) => {
     const resp = await refineSegment(projectId, index, { prompt_delta: promptDelta });
-    if (resp && typeof resp === "object" && "jobId" in resp && resp.jobId) {
-      await pollJobUntilDone(String(resp.jobId));
+    if (resp && typeof resp === "object" && "job_id" in resp && resp.job_id) {
+      await pollJobUntilDone(String(resp.job_id));
     }
   };
 
@@ -203,8 +233,8 @@ const Process = () => {
         setFlowStep("generating");
         setFlowMessage("Generating segments with a consistent storyline...");
         const generateResponse = await generateProject(createResponse.project_id, { force: false });
-        if (generateResponse && typeof generateResponse === "object" && "jobId" in generateResponse && generateResponse.jobId) {
-          setGenerateJobId(String(generateResponse.jobId));
+        if (generateResponse && typeof generateResponse === "object" && "job_id" in generateResponse && generateResponse.job_id) {
+          setGenerateJobId(String(generateResponse.job_id));
         }
       }
 
@@ -217,8 +247,8 @@ const Process = () => {
         setFlowStep("generating");
         setFlowMessage("Regenerating segments with the same storyline...");
         const generateResponse = await generateProject(projectIdParam, { force: true });
-        if (generateResponse && typeof generateResponse === "object" && "jobId" in generateResponse && generateResponse.jobId) {
-          setGenerateJobId(String(generateResponse.jobId));
+        if (generateResponse && typeof generateResponse === "object" && "job_id" in generateResponse && generateResponse.job_id) {
+          setGenerateJobId(String(generateResponse.job_id));
         }
       }
 
@@ -234,8 +264,10 @@ const Process = () => {
           crossfade_sec: 0.4,
           keep_generated_audio: true,
         });
-        if (renderResponse && typeof renderResponse === "object" && "jobId" in renderResponse && renderResponse.jobId) {
-          setRenderJobId(String(renderResponse.jobId));
+        if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
+          const id = String(renderResponse.job_id);
+          setRenderJobId(id);
+          localStorage.setItem(renderJobKey(projectIdParam), id);
         }
       }
 
@@ -251,8 +283,10 @@ const Process = () => {
           crossfade_sec: 0.4,
           keep_generated_audio: true,
         });
-        if (renderResponse && typeof renderResponse === "object" && "jobId" in renderResponse && renderResponse.jobId) {
-          setRenderJobId(String(renderResponse.jobId));
+        if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
+          const id = String(renderResponse.job_id);
+          setRenderJobId(id);
+          localStorage.setItem(renderJobKey(projectIdParam), id);
         }
       }
     } catch (error) {
@@ -266,6 +300,47 @@ const Process = () => {
   useEffect(() => {
     startFlow();
   }, []);
+
+  const handleRetryRender = async () => {
+    const targetProjectId = project?.id || projectIdParam;
+    if (!targetProjectId) return;
+    try {
+      setFlowStep("rendering");
+      setFlowMessage("Retrying render...");
+      setRenderTimedOut(false);
+      const renderResponse = await renderProject(targetProjectId, {
+        banner_headline: project?.offer_headline ?? undefined,
+        banner_cta: project?.offer_cta ?? undefined,
+        crossfade_sec: 0.4,
+        keep_generated_audio: true,
+      });
+      if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
+        const id = String(renderResponse.job_id);
+        setRenderJobId(id);
+        const projectId = project?.id || projectIdParam;
+        if (projectId) {
+          localStorage.setItem(renderJobKey(projectId), id);
+        }
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Render request failed.";
+      setFlowStep("failed");
+      setFlowMessage(message);
+      toast({ title: "Error", description: message, variant: "destructive" });
+    }
+  };
+
+  const handleCancelRender = async () => {
+    if (!renderJobId) return;
+    try {
+      await cancelJob(renderJobId);
+      setFlowStep("failed");
+      setFlowMessage("Render cancelled.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Cancel failed.";
+      toast({ title: "Error", description: message, variant: "destructive" });
+    }
+  };
 
   const stepEstimate = useMemo(() => {
     const segments = project?.segments.length || Math.ceil(duration / 7);
@@ -308,7 +383,7 @@ const Process = () => {
           transition={{ duration: 0.5 }}
           className="max-w-3xl mx-auto space-y-6"
         >
-            <Card className="border-border/60 shadow-soft">
+          <Card className="border-border/60 shadow-soft">
               <CardHeader>
                 <CardTitle>Generation status</CardTitle>
               </CardHeader>
@@ -324,6 +399,27 @@ const Process = () => {
               <p className="text-sm text-muted-foreground">{flowMessage || "Starting up..."}</p>
               {flowStep !== "done" && flowStep !== "failed" && (
                 <p className="text-xs text-muted-foreground">Estimated time remaining: ~{stepEstimate}s</p>
+              )}
+              {renderTimedOut && flowStep === "rendering" && (
+                <p className="text-xs text-muted-foreground">
+                  Still running after 10 minutes. You can retry or refresh to check status.
+                </p>
+              )}
+              {renderJobId && (
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p>Render job: {renderJobId}</p>
+                  {typeof renderJob.data?.progress === "number" && (
+                    <div className="space-y-1">
+                      <p>Progress: {renderJob.data.progress}%</p>
+                      <div className="h-2 w-full rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${Math.min(100, Math.max(0, renderJob.data.progress))}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
               <div className="grid gap-2 text-xs text-muted-foreground">
                 {steps.map((step, index) => {
@@ -345,8 +441,38 @@ const Process = () => {
               <div className="rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground">
                 {loadingPhrases[phraseIndex]}
               </div>
+              {(flowStep === "failed" || renderTimedOut) && (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={handleRetryRender}>
+                    Retry render
+                  </Button>
+                </div>
+              )}
+              {flowStep === "rendering" && (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={handleCancelRender}>
+                    Cancel render
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
+
+          {project && (
+            <Card className="border-border/60 shadow-soft">
+              <CardHeader>
+                <CardTitle>Segments</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2 text-sm">
+                {project.segments.map((segment) => (
+                  <div key={segment.index} className="flex items-center justify-between">
+                    <span>Segment {segment.index + 1}</span>
+                    <span className="text-muted-foreground">{segment.status}</span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
         </motion.div>
       </div>
     </Layout>

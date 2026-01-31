@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Download, Wand2 } from "lucide-react";
+import { Copy, Download, Wand2 } from "lucide-react";
 
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,8 @@ const Result = () => {
   const navigate = useNavigate();
 
   const projectId = searchParams.get("projectId") || "";
-  const jobId = searchParams.get("jobId") || "";
+  const storedJobId = projectId ? localStorage.getItem(`tadnar.renderJobId.${projectId}`) || "" : "";
+  const jobId = searchParams.get("jobId") || storedJobId;
   const query = searchParams.get("query") || "";
   const duration = searchParams.get("duration") || "30";
 
@@ -32,9 +33,19 @@ const Result = () => {
   }, [projectId]);
 
   const videoUrl = useMemo(() => {
-    if (job.data?.outputPath) return toMediaUrl(job.data.outputPath);
+    if (job.data?.video_url) return toMediaUrl(job.data.video_url);
     return "";
-  }, [job.data?.outputPath]);
+  }, [job.data?.video_url]);
+
+  const isMp4 = useMemo(() => {
+    if (!videoUrl) return false;
+    return videoUrl.toLowerCase().includes(".mp4");
+  }, [videoUrl]);
+
+  const handleCopyUrl = async () => {
+    if (!videoUrl) return;
+    await navigator.clipboard.writeText(videoUrl);
+  };
 
   const handleGenerateAgain = () => {
     if (!projectId) return;
@@ -71,17 +82,29 @@ const Result = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               {videoUrl ? (
-                <video className="w-full rounded-lg border border-border/50" controls src={videoUrl} />
+                isMp4 ? (
+                  <video className="w-full rounded-lg border border-border/50" controls playsInline src={videoUrl} />
+                ) : (
+                  <div className="text-sm text-muted-foreground">
+                    Video ready, but the URL does not look like an MP4. Try downloading it.
+                  </div>
+                )
               ) : (
                 <div className="text-sm text-muted-foreground">Loading video...</div>
               )}
               {videoUrl && (
-                <Button asChild variant="outline">
-                  <a href={videoUrl} download>
-                    <Download className="w-4 h-4" />
-                    Download
-                  </a>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild variant="outline">
+                    <a href={videoUrl} download>
+                      <Download className="w-4 h-4" />
+                      Download
+                    </a>
+                  </Button>
+                  <Button variant="outline" onClick={handleCopyUrl}>
+                    <Copy className="w-4 h-4" />
+                    Copy video URL
+                  </Button>
+                </div>
               )}
             </CardContent>
           </Card>

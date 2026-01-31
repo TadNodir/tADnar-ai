@@ -80,12 +80,10 @@ export type VariationRequest = {
 };
 
 export type JobStatusResponse = {
-  jobId: string;
+  id: string;
   status: SegmentStatus;
-  jobType?: string | null;
-  projectId?: string | null;
-  segmentIndex?: number | null;
-  outputPath?: string | null;
+  progress?: number | null;
+  video_url?: string | null;
   error?: string | null;
 };
 
