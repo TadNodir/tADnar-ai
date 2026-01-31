@@ -14,7 +14,8 @@ const Result = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const projectId = searchParams.get("projectId") || "";
+  const storedProjectId = localStorage.getItem("tadnar.projectId") || "";
+  const projectId = searchParams.get("projectId") || storedProjectId;
   const storedJobId = projectId ? localStorage.getItem(`tadnar.renderJobId.${projectId}`) || "" : "";
   const jobId = searchParams.get("jobId") || storedJobId;
   const query = searchParams.get("query") || "";

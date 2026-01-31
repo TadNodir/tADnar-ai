@@ -357,6 +357,13 @@ const Process = () => {
     return "Preparing";
   }, [flowStep]);
 
+  const modeLabel = useMemo(() => {
+    if (mode === "regenerate") return "Regenerating your ad";
+    if (mode === "refine-all") return "Regenerating with your changes";
+    if (mode === "refine-one") return "Regenerating selected segment";
+    return "Generating your ad";
+  }, [mode]);
+
   const steps = [
     { id: "resolving", label: "Resolve company" },
     { id: "creating", label: "Create project" },
@@ -396,6 +403,7 @@ const Process = () => {
                 )}
                 <span className="font-medium">{stepLabel}</span>
               </div>
+              <p className="text-xs text-muted-foreground">{modeLabel}</p>
               <p className="text-sm text-muted-foreground">{flowMessage || "Starting up..."}</p>
               {flowStep !== "done" && flowStep !== "failed" && (
                 <p className="text-xs text-muted-foreground">Estimated time remaining: ~{stepEstimate}s</p>
