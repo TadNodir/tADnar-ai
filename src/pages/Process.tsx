@@ -88,11 +88,12 @@ const Process = () => {
   useEffect(() => {
     const projectId = project?.id || projectIdParam;
     if (!projectId) return;
+    if (mode !== "new") return;
     const stored = localStorage.getItem(renderJobKey(projectId));
     if (stored && !renderJobId) {
       setRenderJobId(stored);
     }
-  }, [renderJobId, project?.id, projectIdParam]);
+  }, [renderJobId, project?.id, projectIdParam, mode]);
 
   useEffect(() => {
     if (job.data?.status === "done") {
@@ -197,6 +198,9 @@ const Process = () => {
     startedRef.current = true;
 
     try {
+      if (mode !== "new" && projectIdParam) {
+        localStorage.removeItem(renderJobKey(projectIdParam));
+      }
       if (mode === "new") {
         if (!query) {
           navigate("/");

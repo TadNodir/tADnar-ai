@@ -59,6 +59,7 @@ const Result = () => {
       });
       return;
     }
+    localStorage.removeItem(`tadnar.renderJobId.${projectId}`);
     const params = new URLSearchParams({
       mode: regenerateDelta.trim() ? "refine-all" : "regenerate",
       projectId,
@@ -69,12 +70,7 @@ const Result = () => {
       params.set("delta", regenerateDelta.trim());
     }
     const target = `/process?${params.toString()}`;
-    navigate(target);
-    setTimeout(() => {
-      if (window.location.pathname !== "/process") {
-        window.location.href = target;
-      }
-    }, 200);
+    window.location.assign(target);
   };
 
   if (job.data?.status === "failed") {
