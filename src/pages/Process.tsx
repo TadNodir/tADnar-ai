@@ -29,11 +29,12 @@ type Mode = "new" | "regenerate" | "refine-one" | "refine-all";
 type FlowStep = "idle" | "resolving" | "creating" | "generating" | "rendering" | "done" | "failed";
 
 const loadingPhrases = [
-  "Rendering pixels, crafting vibes.",
-  "Summoning cinematic magic.",
-  "Polishing frames one by one.",
-  "Good ads take time. Great ads take this time.",
-  "Tuning lighting, motion, and story beats.",
+  "Directing your ad like a commercial film.",
+  "Cutting together shots with a clean storyline.",
+  "Lighting, motion, and momentum - tuned.",
+  "Every frame is getting sharper.",
+  "We're building the punchline and the payoff.",
+  "Color, rhythm, and timing - dialed in.",
 ];
 
 const estimateSeconds = (segments: number, step: FlowStep) => {
@@ -446,9 +447,15 @@ const Process = () => {
                   );
                 })}
               </div>
-              <div className="rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground">
+              <motion.div
+                key={phraseIndex}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4 }}
+                className="rounded-lg bg-gradient-to-r from-primary/10 via-background to-accent/10 p-5 text-lg md:text-xl font-semibold text-foreground text-center"
+              >
                 {loadingPhrases[phraseIndex]}
-              </div>
+              </motion.div>
               {(flowStep === "failed" || renderTimedOut) && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={handleRetryRender}>
@@ -466,21 +473,7 @@ const Process = () => {
             </CardContent>
           </Card>
 
-          {project && (
-            <Card className="border-border/60 shadow-soft">
-              <CardHeader>
-                <CardTitle>Segments</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-2 text-sm">
-                {project.segments.map((segment) => (
-                  <div key={segment.index} className="flex items-center justify-between">
-                    <span>Segment {segment.index + 1}</span>
-                    <span className="text-muted-foreground">{segment.status}</span>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
+          {null}
         </motion.div>
       </div>
     </Layout>

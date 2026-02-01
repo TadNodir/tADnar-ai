@@ -6,6 +6,7 @@ import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/use-toast";
 import { getProject, toMediaUrl } from "@/api/client";
 import type { Project } from "@/types/api";
 import { useJob } from "@/hooks/useJob";
@@ -13,6 +14,7 @@ import { useJob } from "@/hooks/useJob";
 const Result = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
 
   const storedProjectId = localStorage.getItem("tadnar.projectId") || "";
   const projectId = searchParams.get("projectId") || storedProjectId;
@@ -49,7 +51,14 @@ const Result = () => {
   };
 
   const handleGenerateAgain = () => {
-    if (!projectId) return;
+    if (!projectId) {
+      toast({
+        title: "Missing project",
+        description: "Project id not found. Please generate again from the start.",
+        variant: "destructive",
+      });
+      return;
+    }
     const params = new URLSearchParams({
       mode: regenerateDelta.trim() ? "refine-all" : "regenerate",
       projectId,
@@ -59,7 +68,13 @@ const Result = () => {
     if (regenerateDelta.trim()) {
       params.set("delta", regenerateDelta.trim());
     }
-    navigate(`/process?${params.toString()}`);
+    const target = `/process?${params.toString()}`;
+    navigate(target);
+    setTimeout(() => {
+      if (window.location.pathname !== "/process") {
+        window.location.href = target;
+      }
+    }, 200);
   };
 
   if (job.data?.status === "failed") {
