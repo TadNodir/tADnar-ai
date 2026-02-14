@@ -6,6 +6,7 @@ import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
 import { getProject, toMediaUrl } from "@/api/client";
 import type { Project } from "@/types/api";
@@ -25,6 +26,7 @@ const Result = () => {
 
   const [project, setProject] = useState<Project | null>(null);
   const [regenerateDelta, setRegenerateDelta] = useState("");
+  const [voiceoverText, setVoiceoverText] = useState("");
 
   const job = useJob(jobId, true);
 
@@ -59,15 +61,23 @@ const Result = () => {
       });
       return;
     }
+    const deltaValue = regenerateDelta.trim();
+    const voiceValue = voiceoverText.trim();
+    if (!deltaValue && !voiceValue) {
+      return;
+    }
     localStorage.removeItem(`tadnar.renderJobId.${projectId}`);
     const params = new URLSearchParams({
-      mode: regenerateDelta.trim() ? "refine-all" : "regenerate",
+      mode: deltaValue ? "refine-all" : "voiceover-only",
       projectId,
       query,
       duration,
     });
-    if (regenerateDelta.trim()) {
-      params.set("delta", regenerateDelta.trim());
+    if (deltaValue) {
+      params.set("delta", deltaValue);
+    }
+    if (voiceValue) {
+      params.set("voiceoverText", voiceValue);
     }
     const target = `/process?${params.toString()}`;
     window.location.assign(target);
@@ -131,7 +141,18 @@ const Result = () => {
                 onChange={(e) => setRegenerateDelta(e.target.value)}
                 placeholder="Optional: describe what should change"
               />
-              <Button variant="gradient" onClick={handleGenerateAgain}>
+              <Textarea
+                value={voiceoverText}
+                onChange={(e) => setVoiceoverText(e.target.value)}
+                placeholder="Voiceover text (optional)"
+                rows={3}
+                className="resize-y"
+              />
+              <Button
+                variant="gradient"
+                onClick={handleGenerateAgain}
+                disabled={!regenerateDelta.trim() && !voiceoverText.trim()}
+              >
                 <Wand2 className="w-4 h-4" />
                 Generate again
               </Button>

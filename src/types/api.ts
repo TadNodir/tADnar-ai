@@ -61,6 +61,7 @@ export type RenderRequest = {
   keep_generated_audio?: boolean | null;
   music_path?: string | null;
   voiceover_path?: string | null;
+  voiceover_text?: string | null;
   dry_run?: boolean | null;
 };
 

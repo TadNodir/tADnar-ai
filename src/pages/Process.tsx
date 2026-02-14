@@ -24,7 +24,7 @@ const LOCAL_STORAGE_KEY = "tadnar.projectId";
 const renderJobKey = (projectId: string) => `tadnar.renderJobId.${projectId}`;
 const RENDER_TIMEOUT_MS = 10 * 60 * 1000;
 
-type Mode = "new" | "regenerate" | "refine-one" | "refine-all";
+type Mode = "new" | "regenerate" | "refine-one" | "refine-all" | "voiceover-only";
 
 type FlowStep = "idle" | "resolving" | "creating" | "generating" | "rendering" | "done" | "failed";
 
@@ -70,6 +70,7 @@ const Process = () => {
   const projectIdParam = searchParams.get("projectId");
   const segmentIndexParam = searchParams.get("segmentIndex");
   const delta = searchParams.get("delta") || "";
+  const voiceoverText = searchParams.get("voiceoverText") || "";
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -105,6 +106,7 @@ const Process = () => {
           banner_cta: project.offer_cta ?? undefined,
           crossfade_sec: 0.4,
           keep_generated_audio: true,
+          voiceover_text: voiceoverText.trim() || undefined,
         }).then((data) => {
           if (data && typeof data === "object" && "job_id" in data && data.job_id) {
             const id = String(data.job_id);
@@ -121,6 +123,7 @@ const Process = () => {
           banner_cta: project?.offer_cta ?? undefined,
           crossfade_sec: 0.4,
           keep_generated_audio: true,
+          voiceover_text: voiceoverText.trim() || undefined,
         }).then((data) => {
           if (data && typeof data === "object" && "job_id" in data && data.job_id) {
             const id = String(data.job_id);
@@ -268,6 +271,7 @@ const Process = () => {
           banner_cta: project?.offer_cta ?? undefined,
           crossfade_sec: 0.4,
           keep_generated_audio: true,
+          voiceover_text: voiceoverText.trim() || undefined,
         });
         if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
           const id = String(renderResponse.job_id);
@@ -287,6 +291,7 @@ const Process = () => {
           banner_cta: project?.offer_cta ?? undefined,
           crossfade_sec: 0.4,
           keep_generated_audio: true,
+          voiceover_text: voiceoverText.trim() || undefined,
         });
         if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
           const id = String(renderResponse.job_id);
@@ -318,6 +323,7 @@ const Process = () => {
         banner_cta: project?.offer_cta ?? undefined,
         crossfade_sec: 0.4,
         keep_generated_audio: true,
+        voiceover_text: voiceoverText.trim() || undefined,
       });
       if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
         const id = String(renderResponse.job_id);
@@ -366,6 +372,7 @@ const Process = () => {
     if (mode === "regenerate") return "Regenerating your ad";
     if (mode === "refine-all") return "Regenerating with your changes";
     if (mode === "refine-one") return "Regenerating selected segment";
+    if (mode === "voiceover-only") return "Updating your voiceover";
     return "Generating your ad";
   }, [mode]);
 
@@ -485,3 +492,19 @@ const Process = () => {
 };
 
 export default Process;
+      if (mode === "voiceover-only" && projectIdParam) {
+        setFlowStep("rendering");
+        setFlowMessage("Regenerating voiceover...");
+        const renderResponse = await renderProject(projectIdParam, {
+          banner_headline: project?.offer_headline ?? undefined,
+          banner_cta: project?.offer_cta ?? undefined,
+          crossfade_sec: 0.4,
+          keep_generated_audio: true,
+          voiceover_text: voiceoverText.trim() || undefined,
+        });
+        if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
+          const id = String(renderResponse.job_id);
+          setRenderJobId(id);
+          localStorage.setItem(renderJobKey(projectIdParam), id);
+        }
+      }
