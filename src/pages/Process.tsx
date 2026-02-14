@@ -299,6 +299,23 @@ const Process = () => {
           localStorage.setItem(renderJobKey(projectIdParam), id);
         }
       }
+
+      if (mode === "voiceover-only" && projectIdParam) {
+        setFlowStep("rendering");
+        setFlowMessage("Regenerating voiceover...");
+        const renderResponse = await renderProject(projectIdParam, {
+          banner_headline: project?.offer_headline ?? undefined,
+          banner_cta: project?.offer_cta ?? undefined,
+          crossfade_sec: 0.4,
+          keep_generated_audio: true,
+          voiceover_text: voiceoverText.trim() || undefined,
+        });
+        if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
+          const id = String(renderResponse.job_id);
+          setRenderJobId(id);
+          localStorage.setItem(renderJobKey(projectIdParam), id);
+        }
+      }
     } catch (error) {
       setFlowStep("failed");
       const message = error instanceof Error ? error.message : "Something went wrong.";
@@ -492,19 +509,3 @@ const Process = () => {
 };
 
 export default Process;
-      if (mode === "voiceover-only" && projectIdParam) {
-        setFlowStep("rendering");
-        setFlowMessage("Regenerating voiceover...");
-        const renderResponse = await renderProject(projectIdParam, {
-          banner_headline: project?.offer_headline ?? undefined,
-          banner_cta: project?.offer_cta ?? undefined,
-          crossfade_sec: 0.4,
-          keep_generated_audio: true,
-          voiceover_text: voiceoverText.trim() || undefined,
-        });
-        if (renderResponse && typeof renderResponse === "object" && "job_id" in renderResponse && renderResponse.job_id) {
-          const id = String(renderResponse.job_id);
-          setRenderJobId(id);
-          localStorage.setItem(renderJobKey(projectIdParam), id);
-        }
-      }
