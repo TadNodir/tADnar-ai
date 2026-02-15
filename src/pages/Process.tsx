@@ -25,24 +25,70 @@ const renderJobKey = (projectId: string) => `tadnar.renderJobId.${projectId}`;
 const RENDER_TIMEOUT_MS = 10 * 60 * 1000;
 
 type Mode = "new" | "regenerate" | "refine-one" | "refine-all" | "voiceover-only";
-
 type FlowStep = "idle" | "resolving" | "creating" | "generating" | "rendering" | "done" | "failed";
 
 const loadingPhrases = [
-  "Directing your ad like a commercial film.",
-  "Cutting together shots with a clean storyline.",
-  "Lighting, motion, and momentum - tuned.",
-  "Every frame is getting sharper.",
-  "We're building the punchline and the payoff.",
-  "Color, rhythm, and timing - dialed in.",
+  "Good ads take time. Great ads use this time well.",
+  "Balancing visuals, rhythm, and story for stronger retention.",
+  "Refining scene transitions for a premium commercial feel.",
+  "Optimizing pacing so your message lands in seconds.",
+  "Polishing every frame before final delivery.",
+  "Calibrating timing for a clean, high-conversion ad flow.",
+  "Finishing touches in progress. Quality over speed.",
 ];
 
-const estimateSeconds = (segments: number, step: FlowStep) => {
-  if (step === "resolving") return 3;
-  if (step === "creating") return 2;
-  if (step === "generating") return Math.max(12, segments * 12);
-  if (step === "rendering") return Math.max(10, segments * 6);
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+const formatEta = (seconds: number) => {
+  const safe = Math.max(0, Math.round(seconds));
+  if (safe < 60) return `${safe}s`;
+  const minutes = Math.floor(safe / 60);
+  const rest = safe % 60;
+  if (!rest) return `${minutes}m`;
+  return `${minutes}m ${rest}s`;
+};
+
+const totalEstimateByDuration = (durationSec: number) => {
+  // Targets from product requirements:
+  // 15s => ~4-5m, 30s => ~6-7m, 45s => ~8-9m, 60s => ~10m
+  if (durationSec <= 15) return 285; // 4m45s
+  if (durationSec <= 30) return 405; // 6m45s
+  if (durationSec <= 45) return 525; // 8m45s
+  return 600; // 10m
+};
+
+const phaseTargetSeconds = (mode: Mode, step: FlowStep, durationSec: number) => {
+  const baseTotal = totalEstimateByDuration(durationSec);
+
+  // Non-full-generation flows are intentionally shorter.
+  const modeMultiplier =
+    mode === "voiceover-only" ? 0.42 :
+    mode === "refine-one" ? 0.58 :
+    mode === "refine-all" ? 0.84 :
+    mode === "regenerate" ? 0.92 :
+    1;
+
+  const total = Math.round(baseTotal * modeMultiplier);
+  const resolving = 14;
+  const creating = 12;
+  const remaining = Math.max(40, total - resolving - creating);
+  const generating = Math.round(remaining * 0.78);
+  const rendering = Math.max(24, remaining - generating);
+
+  if (step === "resolving") return resolving;
+  if (step === "creating") return creating;
+  if (step === "generating") return generating;
+  if (step === "rendering") return rendering;
   return 0;
+};
+
+const progressRange = (step: FlowStep) => {
+  if (step === "resolving") return [4, 10] as const;
+  if (step === "creating") return [10, 16] as const;
+  if (step === "generating") return [16, 82] as const;
+  if (step === "rendering") return [82, 97] as const;
+  if (step === "done") return [100, 100] as const;
+  return [2, 4] as const;
 };
 
 const Process = () => {
@@ -58,8 +104,9 @@ const Process = () => {
   const [generateJobId, setGenerateJobId] = useState<string | null>(null);
   const [renderJobId, setRenderJobId] = useState<string | null>(null);
   const [renderTimedOut, setRenderTimedOut] = useState(false);
-
   const [phraseIndex, setPhraseIndex] = useState(0);
+  const [phaseStartedAt, setPhaseStartedAt] = useState(Date.now());
+  const [nowMs, setNowMs] = useState(Date.now());
 
   const job = useJob(generateJobId, true);
   const renderJob = useJob(renderJobId, true);
@@ -75,9 +122,20 @@ const Process = () => {
   useEffect(() => {
     const interval = setInterval(() => {
       setPhraseIndex((index) => (index + 1) % loadingPhrases.length);
-    }, 4000);
+    }, 3000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    setPhaseStartedAt(Date.now());
+  }, [flowStep]);
 
   useEffect(() => {
     if (!projectIdParam) return;
@@ -99,7 +157,7 @@ const Process = () => {
   useEffect(() => {
     if (job.data?.status === "done") {
       setFlowStep("rendering");
-      setFlowMessage("Rendering final video...");
+      setFlowMessage("Composing and exporting your final ad...");
       if (!projectIdParam && project?.id) {
         renderProject(project.id, {
           banner_headline: project.offer_headline ?? undefined,
@@ -135,14 +193,14 @@ const Process = () => {
     }
     if (job.data?.status === "failed") {
       setFlowStep("failed");
-      setFlowMessage(job.data.error || "Segment generation failed.");
+      setFlowMessage(job.data.error || "Generation failed.");
     }
   }, [job.data?.status]);
 
   useEffect(() => {
     if (renderJob.data?.status === "done") {
       setFlowStep("done");
-      setFlowMessage("Final video ready.");
+      setFlowMessage("Ad ready.");
       const targetProjectId = project?.id || projectIdParam;
       if (targetProjectId) {
         const params = new URLSearchParams({
@@ -210,11 +268,11 @@ const Process = () => {
           return;
         }
         setFlowStep("resolving");
-        setFlowMessage("Resolving company information...");
+        setFlowMessage("Researching your business profile...");
         const resolvedBusiness = await resolveBusiness(query);
 
         setFlowStep("creating");
-        setFlowMessage("Creating project...");
+        setFlowMessage("Preparing your campaign workspace...");
         const name = resolvedBusiness.picked.name || query;
         const website = resolvedBusiness.picked.website || query;
         const address = resolvedBusiness.picked.address ?? null;
@@ -239,7 +297,7 @@ const Process = () => {
         setProject(projectData);
 
         setFlowStep("generating");
-        setFlowMessage("Generating segments with a consistent storyline...");
+        setFlowMessage("Designing and generating your ad...");
         const generateResponse = await generateProject(createResponse.project_id, { force: false });
         if (generateResponse && typeof generateResponse === "object" && "job_id" in generateResponse && generateResponse.job_id) {
           setGenerateJobId(String(generateResponse.job_id));
@@ -253,7 +311,7 @@ const Process = () => {
 
       if (mode === "regenerate" && projectIdParam) {
         setFlowStep("generating");
-        setFlowMessage("Regenerating segments with the same storyline...");
+        setFlowMessage("Generating your updated ad concept...");
         const generateResponse = await generateProject(projectIdParam, { force: true });
         if (generateResponse && typeof generateResponse === "object" && "job_id" in generateResponse && generateResponse.job_id) {
           setGenerateJobId(String(generateResponse.job_id));
@@ -262,10 +320,10 @@ const Process = () => {
 
       if (mode === "refine-all" && projectIdParam) {
         setFlowStep("generating");
-        setFlowMessage("Applying your changes to all segments...");
+        setFlowMessage("Applying your changes across the ad...");
         await runRefineAll(projectIdParam, delta);
         setFlowStep("rendering");
-        setFlowMessage("Rendering final video...");
+        setFlowMessage("Composing and exporting your final ad...");
         const renderResponse = await renderProject(projectIdParam, {
           banner_headline: project?.offer_headline ?? undefined,
           banner_cta: project?.offer_cta ?? undefined,
@@ -282,10 +340,10 @@ const Process = () => {
 
       if (mode === "refine-one" && projectIdParam && segmentIndexParam) {
         setFlowStep("generating");
-        setFlowMessage("Regenerating selected segment...");
+        setFlowMessage("Applying your selected update...");
         await runRefineOne(projectIdParam, Number(segmentIndexParam), delta);
         setFlowStep("rendering");
-        setFlowMessage("Rendering final video...");
+        setFlowMessage("Composing and exporting your final ad...");
         const renderResponse = await renderProject(projectIdParam, {
           banner_headline: project?.offer_headline ?? undefined,
           banner_cta: project?.offer_cta ?? undefined,
@@ -302,7 +360,7 @@ const Process = () => {
 
       if (mode === "voiceover-only" && projectIdParam) {
         setFlowStep("rendering");
-        setFlowMessage("Regenerating voiceover...");
+        setFlowMessage("Updating your voiceover mix...");
         const renderResponse = await renderProject(projectIdParam, {
           banner_headline: project?.offer_headline ?? undefined,
           banner_cta: project?.offer_cta ?? undefined,
@@ -333,7 +391,7 @@ const Process = () => {
     if (!targetProjectId) return;
     try {
       setFlowStep("rendering");
-      setFlowMessage("Retrying render...");
+      setFlowMessage("Retrying export...");
       setRenderTimedOut(false);
       const renderResponse = await renderProject(targetProjectId, {
         banner_headline: project?.offer_headline ?? undefined,
@@ -363,52 +421,61 @@ const Process = () => {
     try {
       await cancelJob(renderJobId);
       setFlowStep("failed");
-      setFlowMessage("Render cancelled.");
+      setFlowMessage("Processing cancelled.");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Cancel failed.";
       toast({ title: "Error", description: message, variant: "destructive" });
     }
   };
 
-  const stepEstimate = useMemo(() => {
-    const segments = project?.segments.length || Math.ceil(duration / 7);
-    return estimateSeconds(segments, flowStep);
-  }, [project?.segments.length, flowStep, duration]);
-
   const stepLabel = useMemo(() => {
-    if (flowStep === "resolving") return "Resolving company";
-    if (flowStep === "creating") return "Creating project";
-    if (flowStep === "generating") return "Generating segments";
-    if (flowStep === "rendering") return "Rendering final video";
-    if (flowStep === "done") return "Complete";
-    if (flowStep === "failed") return "Failed";
+    if (flowStep === "resolving") return "Researching business profile";
+    if (flowStep === "creating") return "Preparing campaign context";
+    if (flowStep === "generating") return "Designing your ad";
+    if (flowStep === "rendering") return "Final export in progress";
+    if (flowStep === "done") return "Ad ready";
+    if (flowStep === "failed") return "Processing stopped";
     return "Preparing";
   }, [flowStep]);
 
   const modeLabel = useMemo(() => {
     if (mode === "regenerate") return "Regenerating your ad";
-    if (mode === "refine-all") return "Regenerating with your changes";
-    if (mode === "refine-one") return "Regenerating selected segment";
-    if (mode === "voiceover-only") return "Updating your voiceover";
+    if (mode === "refine-all") return "Applying your requested changes";
+    if (mode === "refine-one") return "Applying selected update";
+    if (mode === "voiceover-only") return "Refreshing voiceover";
     return "Generating your ad";
   }, [mode]);
 
-  const steps = [
-    { id: "resolving", label: "Resolve company" },
-    { id: "creating", label: "Create project" },
-    { id: "generating", label: "Generate segments" },
-    { id: "rendering", label: "Render final video" },
-  ] as const;
+  const phaseElapsedSec = Math.max(0, Math.floor((nowMs - phaseStartedAt) / 1000));
+  const currentPhaseTarget = phaseTargetSeconds(mode, flowStep, duration);
 
-  const flowOrder: Record<FlowStep, number> = {
-    idle: 0,
-    resolving: 1,
-    creating: 2,
-    generating: 3,
-    rendering: 4,
-    done: 5,
-    failed: 5,
-  };
+  const estimatedRemainingSec = useMemo(() => {
+    if (flowStep === "done" || flowStep === "failed") return 0;
+
+    const remainingCurrent = Math.max(0, currentPhaseTarget - phaseElapsedSec);
+    if (flowStep === "resolving") {
+      return remainingCurrent + phaseTargetSeconds(mode, "creating", duration) + phaseTargetSeconds(mode, "generating", duration) + phaseTargetSeconds(mode, "rendering", duration);
+    }
+    if (flowStep === "creating") {
+      return remainingCurrent + phaseTargetSeconds(mode, "generating", duration) + phaseTargetSeconds(mode, "rendering", duration);
+    }
+    if (flowStep === "generating") {
+      return remainingCurrent + phaseTargetSeconds(mode, "rendering", duration);
+    }
+    if (flowStep === "rendering") {
+      return remainingCurrent;
+    }
+    return Math.max(0, phaseTargetSeconds(mode, "generating", duration) + phaseTargetSeconds(mode, "rendering", duration));
+  }, [flowStep, currentPhaseTarget, phaseElapsedSec, mode, duration]);
+
+  const progressPercent = useMemo(() => {
+    if (flowStep === "done") return 100;
+    const [start, end] = progressRange(flowStep);
+    if (flowStep === "failed") return clamp(start, 0, 100);
+    const ratio = currentPhaseTarget > 0 ? phaseElapsedSec / currentPhaseTarget : 0;
+    const phaseProgress = start + (end - start) * clamp(ratio, 0, 1);
+    return Math.round(clamp(phaseProgress, 2, 99));
+  }, [flowStep, currentPhaseTarget, phaseElapsedSec]);
 
   return (
     <Layout>
@@ -420,10 +487,10 @@ const Process = () => {
           className="max-w-3xl mx-auto space-y-6"
         >
           <Card className="border-border/60 shadow-soft">
-              <CardHeader>
-                <CardTitle>Generation status</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
+            <CardHeader>
+              <CardTitle>Generation in progress</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5">
               <div className="flex items-center gap-2 text-sm">
                 {flowStep === "done" ? (
                   <CheckCircle2 className="w-4 h-4 text-primary" />
@@ -432,76 +499,54 @@ const Process = () => {
                 )}
                 <span className="font-medium">{stepLabel}</span>
               </div>
-              <p className="text-xs text-muted-foreground">{modeLabel}</p>
+
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{modeLabel}</p>
               <p className="text-sm text-muted-foreground">{flowMessage || "Starting up..."}</p>
-              {flowStep !== "done" && flowStep !== "failed" && (
-                <p className="text-xs text-muted-foreground">Estimated time remaining: ~{stepEstimate}s</p>
-              )}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Estimated wait</span>
+                  <span>{formatEta(estimatedRemainingSec)}</span>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${progressPercent}%` }} />
+                </div>
+                <p className="text-xs text-muted-foreground">{progressPercent}% complete</p>
+              </div>
+
               {renderTimedOut && flowStep === "rendering" && (
                 <p className="text-xs text-muted-foreground">
-                  Still running after 10 minutes. You can retry or refresh to check status.
+                  This run is taking longer than expected. Keep this tab open and retry if needed.
                 </p>
               )}
-              {renderJobId && (
-                <div className="text-xs text-muted-foreground space-y-1">
-                  <p>Render job: {renderJobId}</p>
-                  {typeof renderJob.data?.progress === "number" && (
-                    <div className="space-y-1">
-                      <p>Progress: {renderJob.data.progress}%</p>
-                      <div className="h-2 w-full rounded-full bg-muted">
-                        <div
-                          className="h-full rounded-full bg-primary transition-all"
-                          style={{ width: `${Math.min(100, Math.max(0, renderJob.data.progress))}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-              <div className="grid gap-2 text-xs text-muted-foreground">
-                {steps.map((step, index) => {
-                  const stepIndex = index + 1;
-                  const active = flowOrder[flowStep] === stepIndex;
-                  const complete = flowOrder[flowStep] > stepIndex;
-                  return (
-                    <div key={step.id} className="flex items-center gap-2">
-                      {complete ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-                      ) : (
-                        <span className={`h-2 w-2 rounded-full ${active ? "bg-primary" : "bg-border"}`} />
-                      )}
-                      <span className={active ? "text-foreground" : ""}>{step.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
+
               <motion.div
                 key={phraseIndex}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
+                transition={{ duration: 0.35 }}
                 className="rounded-lg bg-gradient-to-r from-primary/10 via-background to-accent/10 p-5 text-lg md:text-xl font-semibold text-foreground text-center"
               >
                 {loadingPhrases[phraseIndex]}
               </motion.div>
+
               {(flowStep === "failed" || renderTimedOut) && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={handleRetryRender}>
-                    Retry render
+                    Retry export
                   </Button>
                 </div>
               )}
+
               {flowStep === "rendering" && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={handleCancelRender}>
-                    Cancel render
+                    Cancel
                   </Button>
                 </div>
               )}
             </CardContent>
           </Card>
-
-          {null}
         </motion.div>
       </div>
     </Layout>

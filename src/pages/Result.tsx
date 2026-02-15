@@ -49,7 +49,52 @@ const Result = () => {
 
   const handleCopyUrl = async () => {
     if (!videoUrl) return;
-    await navigator.clipboard.writeText(videoUrl);
+    try {
+      await navigator.clipboard.writeText(videoUrl);
+      toast({
+        title: "Copied",
+        description: "Video URL copied to clipboard.",
+      });
+    } catch {
+      toast({
+        title: "Copy failed",
+        description: "Could not copy the URL. Try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!videoUrl) return;
+    try {
+      const response = await fetch(videoUrl);
+      if (!response.ok) {
+        throw new Error(`Download failed with status ${response.status}`);
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const fallbackName = `tadnar-ad-${Date.now()}.mp4`;
+      const urlParts = videoUrl.split("?")[0].split("/");
+      const fileName = urlParts[urlParts.length - 1] || fallbackName;
+
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = fileName.endsWith(".mp4") ? fileName : `${fileName}.mp4`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      toast({
+        title: "Download started",
+        description: "Your video download has started.",
+      });
+    } catch {
+      toast({
+        title: "Download failed",
+        description: "Could not download the video. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleGenerateAgain = () => {
@@ -116,11 +161,9 @@ const Result = () => {
               )}
               {videoUrl && (
                 <div className="flex flex-wrap gap-2">
-                  <Button asChild variant="outline">
-                    <a href={videoUrl} download>
-                      <Download className="w-4 h-4" />
-                      Download
-                    </a>
+                  <Button variant="outline" onClick={handleDownload}>
+                    <Download className="w-4 h-4" />
+                    Download
                   </Button>
                   <Button variant="outline" onClick={handleCopyUrl}>
                     <Copy className="w-4 h-4" />
