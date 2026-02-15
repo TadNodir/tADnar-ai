@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Copy, Download, Wand2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, Wand2 } from "lucide-react";
 
 import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
@@ -66,6 +66,20 @@ const Result = () => {
 
   const handleDownload = async () => {
     if (!videoUrl) return;
+    const triggerDirectDownload = () => {
+      const urlParts = videoUrl.split("?")[0].split("/");
+      const fallbackName = `tadnar-ad-${Date.now()}.mp4`;
+      const fileName = urlParts[urlParts.length - 1] || fallbackName;
+      const link = document.createElement("a");
+      link.href = videoUrl;
+      link.download = fileName.endsWith(".mp4") ? fileName : `${fileName}.mp4`;
+      link.rel = "noopener noreferrer";
+      link.target = "_blank";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    };
+
     try {
       const response = await fetch(videoUrl);
       if (!response.ok) {
@@ -89,10 +103,11 @@ const Result = () => {
         description: "Your video download has started.",
       });
     } catch {
+      // Storage URLs can block fetch() when CORS is not configured; fallback to direct browser download/open.
+      triggerDirectDownload();
       toast({
-        title: "Download failed",
-        description: "Could not download the video. Please try again.",
-        variant: "destructive",
+        title: "Download opened",
+        description: "Direct download opened in a new tab because storage blocked CORS fetch.",
       });
     }
   };
@@ -145,7 +160,13 @@ const Result = () => {
         <div className="max-w-4xl mx-auto space-y-6">
           <Card className="border-border/60 shadow-soft">
             <CardHeader>
-              <CardTitle>Your ad is ready</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <CardTitle>Your ad is ready</CardTitle>
+                <Button variant="outline" onClick={() => navigate("/")}>
+                  <ArrowLeft className="w-4 h-4" />
+                  New video
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {videoUrl ? (
